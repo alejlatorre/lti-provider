@@ -1,10 +1,10 @@
 # LTI Provider
 
-A FastAPI-based Learning Tools Interoperability (LTI) 1.3 provider implementation.
+FastAPI-based LTI 1.3 provider for Canvas LMS integration.
 
 ## About
 
-LTI Provider is a FastAPI-based implementation of the Learning Tools Interoperability (LTI) 1.3 standard, designed to facilitate seamless integration of external learning tools within Learning Management Systems (LMS) like Canvas. This application supports OIDC (OpenID Connect) for secure authentication and JWT (JSON Web Tokens) for message signing, ensuring a robust and secure connection between the LMS and external tools.
+LTI Provider is a FastAPI implementation of the Learning Tools Interoperability (LTI) 1.3 standard, designed to facilitate seamless integration of external learning tools within Learning Management Systems (LMS) like Canvas. This application supports OIDC (OpenID Connect) for secure authentication and JWT (JSON Web Tokens) for message signing, ensuring a robust and secure connection between the LMS and external tools.
 
 Key Features:
 
@@ -13,10 +13,6 @@ Key Features:
 - JWT Validation: Utilizes JSON Web Tokens for secure communication and user identity verification.
 - CORS Support: Configured to allow requests from Canvas, ensuring smooth operation within the LMS environment.
 - Local Development: Easy setup for local testing with Docker and ngrok support.
-
-This project is ideal for developers looking to create and integrate educational tools into existing LMS platforms, enhancing the learning experience for students and educators alike.
-
-Feel free to modify any part of it to better fit your project's vision or specific features!
 
 ## Technical Overview
 
@@ -133,25 +129,23 @@ The Developer Key JSON configuration establishes the security and communication 
   - Serves public JWK for token verification
   - Used by Canvas to verify tool messages
 
+## Prerequisites
+
+- Python 3.13+
+- [uv](https://docs.astral.sh/uv/) package manager
+- PostgreSQL
+
 ## Local Development Setup
 
-1. **Prerequisites**
+1. **Clone and install**
 
    ```bash
-   - Python 3.12+
-   - PostgreSQL
-   - Poetry
-   ```
-
-2. **Installation**
-
-   ```bash
-   git clone <repository>
+   git clone https://github.com/alejlatorre/lti-provider.git
    cd lti-provider
-   poetry install
+   uv sync
    ```
 
-3. **Environment Configuration**
+2. **Environment Configuration**
 
    ```bash
    cp .env.example .env
@@ -161,21 +155,27 @@ The Developer Key JSON configuration establishes the security and communication 
    # - Tool URLs
    ```
 
-4. **Database Setup**
+3. **Database Setup**
 
    ```bash
    # The application will automatically create tables on startup
    ```
 
-5. **Run Development Server**
+4. **Run Development Server**
 
    ```bash
-   poetry run uvicorn app.main:app --reload
+   uv run uvicorn app.main:app --reload
+   ```
+
+5. **Expose locally (for Canvas testing)**
+
+   ```bash
+   ngrok http 8000
    ```
 
 6. **Canvas Configuration**
    - Add Developer Key in Canvas
-   - Configure with your tool's URLs
+   - Configure with your tool's URLs (use `GET /lti/config` to generate the JSON)
    - Install in desired course
 
 ## Simplified Flow
@@ -189,22 +189,33 @@ The Developer Key JSON configuration establishes the security and communication 
 
 ## Folder Structure
 
-```markdown
+```
 lti-provider/
 ├── app/
-│ ├── main.py
-│ ├── config.py
-│ ├── models/
-│ │ ├── database.py
-│ │ └── lti.py
-│ ├── routes/
-│ │ └── lti.py
-│ └── services/
-│ └── lti.py
+│   ├── main.py
+│   ├── config.py
+│   ├── models/
+│   │   ├── database.py
+│   │   └── lti.py
+│   ├── routes/
+│   │   ├── home.py
+│   │   └── lti.py
+│   └── services/
+│       └── lti.py
+├── docs/
+│   ├── CONTRIBUTING.md
+│   └── SECURITY.md
+├── tests/
+│   └── create_test_deployment.py
 ├── pyproject.toml
-├── poetry.lock
-├── .tool-versions
-└── .env.example
+├── uv.lock
+├── .python-version
+├── .pre-commit-config.yaml
+├── .env.example
+├── LICENSE
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+└── SECURITY.md
 ```
 
 ## Canvas Integration Setup
@@ -298,7 +309,7 @@ DATABASE_URL="postgresql://user:pass@localhost:5432/lti_db"
 
    ```bash
    # Start your development server
-   poetry run uvicorn app.main:app --reload
+   uv run uvicorn app.main:app --reload
 
    # For local testing, use ngrok to expose your server
    ngrok http 8000
@@ -314,3 +325,11 @@ DATABASE_URL="postgresql://user:pass@localhost:5432/lti_db"
    - Tool should appear in course navigation
    - Click to test launch flow
    - Check application logs for debugging
+
+## Contributing
+
+Contributions are welcome! See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) to get started.
+
+## License
+
+Apache-2.0 — see [LICENSE](LICENSE) for details.

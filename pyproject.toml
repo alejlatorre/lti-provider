@@ -1,29 +1,64 @@
-[tool.poetry]
+[project]
 name = "lti-provider"
 version = "0.1.0"
-description = ""
-authors = ["Alejandro Latorre Rojas <alej669@gmail.com>"]
+description = "FastAPI-based LTI 1.3 provider for Canvas LMS integration."
 readme = "README.md"
-package-mode = false
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Alejandro Latorre" }]
+keywords = [
+    "lti",
+    "lti-1.3",
+    "fastapi",
+    "canvas",
+    "learning-tools-interoperability",
+]
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Framework :: FastAPI",
+    "Topic :: Education",
+]
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi[standard]>=0.115.6",
+    "uvicorn>=0.32.1",
+    "pydantic>=2.10.3",
+    "pydantic-settings>=2.6.1",
+    "sqlalchemy>=2.0.36",
+    "sqlmodel>=0.0.22",
+    "python-multipart>=0.0.19",
+    "python-dotenv>=1.0.1",
+    "python-jose[cryptography]>=3.3.0",
+    "httpx[http2]>=0.28.1",
+    "asyncpg>=0.30.0",
+    "greenlet>=3.1.1",
+    "cryptography>=41.0.0",
+    "itsdangerous>=2.2.0",
+]
 
-[tool.poetry.dependencies]
-python = "^3.12"
-fastapi = "^0.115.6"
-uvicorn = "^0.32.1"
-pydantic = "^2.10.3"
-pydantic-settings = "^2.6.1"
-sqlalchemy = "^2.0.36"
-sqlmodel = "^0.0.22"
-python-multipart = "^0.0.19"
-python-dotenv = "^1.0.1"
-python-jose = { version = "^3.3.0", extras = ["cryptography"] }
-httpx = { version = "^0.28.1", extras = ["http2"] }
-asyncpg = "^0.30.0"
-greenlet = "^3.1.1"
-cryptography = "^41.0.0"
-itsdangerous = "^2.2.0"
+[dependency-groups]
+dev = ["pytest>=8.0.0", "ruff>=0.15.0", "mypy>=1.20.0", "pre-commit>=4.5.0"]
 
+[tool.mypy]
+strict = true
+warn_unused_ignores = false
 
-[build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "C4", "UP", "ARG001"]
+ignore = ["E501", "B008", "W191", "B904"]
+
+[tool.ruff.lint.pyupgrade]
+keep-runtime-typing = true
+
+[project.urls]
+Repository = "https://github.com/alejlatorre/lti-provider"
+Issues = "https://github.com/alejlatorre/lti-provider/issues"
+Changelog = "https://github.com/alejlatorre/lti-provider/blob/main/CHANGELOG.md"
+
+[tool.uv]
+package = false
