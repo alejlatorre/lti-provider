@@ -2,17 +2,21 @@
 
 FastAPI-based LTI 1.3 provider for Canvas LMS integration.
 
+> **Getting started?** Follow the step-by-step [Setup Guide](SETUP.md) to go from zero to a working Canvas launch.
+
 ## About
 
 LTI Provider is a FastAPI implementation of the Learning Tools Interoperability (LTI) 1.3 standard, designed to facilitate seamless integration of external learning tools within Learning Management Systems (LMS) like Canvas. This application supports OIDC (OpenID Connect) for secure authentication and JWT (JSON Web Tokens) for message signing, ensuring a robust and secure connection between the LMS and external tools.
 
 Key Features:
 
-- LTI 1.3 Compliance: Fully compliant with the LTI 1.3 standard, enabling secure tool launches and user authentication.
-- Dynamic Configuration: Automatically generates configuration settings for easy integration with Canvas.
-- JWT Validation: Utilizes JSON Web Tokens for secure communication and user identity verification.
-- CORS Support: Configured to allow requests from Canvas, ensuring smooth operation within the LMS environment.
-- Local Development: Easy setup for local testing with Docker and ngrok support.
+- **LTI 1.3 Compliance**: Secure tool launches and user authentication following the LTI 1.3 standard.
+- **Multi-tenant platform registry**: Platforms are resolved per launch by `(issuer, client_id)` from a database registry (`LTIPlatform` + `LTIDeployment`), so a single deployment can serve many LMS instances. A default platform can be seeded from environment variables for single-tenant setups.
+- **Secure OIDC flow**: One-time-use `state`/`nonce` stored server-side with a TTL and consumed at launch, preventing CSRF and `id_token` replay.
+- **Robust JWT validation**: Launch `id_token` signatures are verified against the platform's JWKS (kid-aware, cached), together with `iss`/`aud`/`exp`/`iat`/`nonce`/`azp`, LTI version, message type and registered `deployment_id`.
+- **Persistent signing key**: A stable RSA keypair (with an RFC 7638 `kid`) is loaded or generated once, so the published JWKS keeps verifying the tokens the tool signs.
+- **LTI Advantage**: Names and Role Provisioning (NRPS), Assignment and Grade Services (AGS), and Deep Linking, backed by a client_credentials access-token service.
+- **Local Development**: Easy setup for local testing with ngrok support.
 
 ## Technical Overview
 
@@ -100,34 +104,30 @@ The Developer Key JSON configuration establishes the security and communication 
 
 ### OIDC Flow
 
-- `POST /lti/login`
+- `GET` / `POST /lti/login`
 
-  - Handles OIDC login initiation
-  - Validates required parameters
-  - Redirects to Canvas authorization endpoint
+  - Handles OIDC third-party login initiation (platforms may use either method)
+  - Resolves the platform, mints a one-time `state`/`nonce`, and redirects to the platform's authorization endpoint
 
 - `POST /lti/launch`
-  - Main entry point for tool launch
-  - Validates JWT token and claims
-  - Establishes user session
-  - Redirects to tool interface
+  - Main entry point for resource-link launches and Deep Linking requests
+  - Consumes the `state`, verifies the `id_token` signature and claims, persists the launch
+  - Resource link → redirects to the tool UI with a session token; Deep Linking → returns a signed `LtiDeepLinkingResponse`
 
-### Tool Registration
+### LTI Advantage Services
 
-- `GET /lti/register`
+These are called from the tool UI using the launch session token (`?lti=<token>` or `Authorization: Bearer`):
 
-  - Returns LTI 2.0 registration configuration
-  - Defines tool capabilities and settings
-
-- `POST /lti/register`
-  - Handles registration callback from Canvas
-  - Stores deployment information
+- `GET /lti/names-and-roles`
+  - NRPS: returns the course roster for the launch's context
+- `GET /lti/line-items`
+  - AGS: lists the gradebook line items available to the launch's context
 
 ### Security Endpoints
 
 - `GET /.well-known/jwks.json`
-  - Serves public JWK for token verification
-  - Used by Canvas to verify tool messages
+  - Serves the tool's stable public JWK for token verification
+  - Used by the platform to verify tool-signed messages (Deep Linking responses, service assertions)
 
 ## Prerequisites
 
@@ -135,7 +135,34 @@ The Developer Key JSON configuration establishes the security and communication 
 - [uv](https://docs.astral.sh/uv/) package manager
 - PostgreSQL
 
-## Local Development Setup
+> Or skip all of the above and use [Docker](#quickstart-with-docker).
+
+## Quickstart with Docker
+
+The fastest way to run the provider with a database. `docker compose` starts
+PostgreSQL and the app, waits for the database to be healthy, and the app creates
+its tables automatically on startup — no manual database setup.
+
+```bash
+docker compose up --build
+```
+
+Then:
+
+- App: <http://localhost:8000> — e.g. `curl http://localhost:8000/.well-known/jwks.json`
+- Config JSON for the Developer Key: `curl http://localhost:8000/lti/config`
+- Expose it for an LMS to reach: `ngrok http 8000`
+
+Notes:
+
+- `DATABASE_URL` is wired to the bundled `db` service automatically.
+- The tool's signing key is generated once and persisted in the `lti_keys` volume.
+- To register the LMS you connect to, set the `LTI_*` variables (e.g. in a `.env`
+  file next to `docker-compose.yml`) — they seed a platform on startup. See
+  [.env.example](.env.example).
+- Reset everything (including the database) with `docker compose down -v`.
+
+## Local Development Setup (without Docker)
 
 1. **Clone and install**
 
@@ -194,19 +221,33 @@ lti-provider/
 ├── app/
 │   ├── main.py
 │   ├── config.py
+│   ├── constants.py            # LTI claim URIs, message types, roles, scopes
 │   ├── models/
 │   │   ├── database.py
-│   │   └── lti.py
+│   │   └── lti.py              # LTIPlatform, LTIDeployment, LTILoginState, LTILaunch
 │   ├── routes/
 │   │   ├── home.py
 │   │   └── lti.py
 │   └── services/
-│       └── lti.py
+│       ├── keys.py             # persistent RSA key + JWKS
+│       ├── jwt_service.py      # verify platform tokens / sign tool tokens
+│       ├── session.py          # tool session token
+│       ├── lti.py              # OIDC login + launch validation + claim parsing
+│       ├── access_token.py     # client_credentials grant (LTI Advantage)
+│       ├── nrps.py             # Names and Role Provisioning client
+│       ├── ags.py              # Assignment and Grade Services client
+│       └── deep_linking.py     # Deep Linking response signing
 ├── docs/
 │   ├── CONTRIBUTING.md
 │   └── SECURITY.md
 ├── tests/
+│   ├── conftest.py
+│   ├── test_lti.py              # unit tests (keys, roles, claims, JWT, deep linking)
+│   ├── test_launch_flow.py      # login → launch integration test
 │   └── create_test_deployment.py
+├── Dockerfile
+├── docker-compose.yml           # app + PostgreSQL
+├── SETUP.md                     # step-by-step Canvas setup guide
 ├── pyproject.toml
 ├── uv.lock
 ├── .python-version
@@ -275,23 +316,28 @@ lti-provider/
 
 ### 2. Configure Environment Variables
 
-Update your `.env` file with the Developer Key information:
+Update your `.env` file. For a single-tenant setup, the `LTI_*` variables seed a
+platform row on startup; multi-tenant setups insert `LTIPlatform` / `LTIDeployment`
+rows directly instead.
 
 ```env
-# LTI Settings
-LTI_CLIENT_ID="10000000000001"        # From Developer Key
-LTI_DEPLOYMENT_ID="1:df26f9c414..."   # Generated during course installation
-LTI_ISSUER="http://canvas.domain"     # Your Canvas instance URL
+# Tool
+TOOL_URL="https://your-domain"        # endpoint URLs are derived from this
+DATABASE_URL="postgresql+asyncpg://user:pass@localhost:5432/lti_db"
+SECRET_KEY="a-long-random-string"
 
-# Tool Settings
-TOOL_URL="http://your-domain"
-TOOL_LOGIN_URL="http://your-domain/lti/login"
-TOOL_LAUNCH_URL="http://your-domain/lti/launch"
-TOOL_REDIRECT_URL="http://your-domain/home"
-
-# Database
-DATABASE_URL="postgresql://user:pass@localhost:5432/lti_db"
+# Default platform seed (the LMS this tool connects to)
+LTI_ISSUER="https://canvas.instructure.com"          # platform issuer (iss)
+LTI_CLIENT_ID="10000000000001"                       # from the Developer Key
+LTI_DEPLOYMENT_ID="1:df26f9c414..."                  # created on course install
+LTI_AUTH_LOGIN_URL="https://sso.canvaslms.com/api/lti/authorize_redirect"
+LTI_AUTH_TOKEN_URL="https://sso.canvaslms.com/login/oauth2/token"   # AGS/NRPS
+LTI_JWK_URL="https://sso.canvaslms.com/api/lti/security/jwks"       # platform JWKS
 ```
+
+> The tool's own signing key is auto-generated at `keys/private.pem` on first run
+> (and reused afterwards). To pin it, set `LTI_PRIVATE_KEY` (PEM) or
+> `LTI_PRIVATE_KEY_PATH`. See [.env.example](.env.example) for all options.
 
 ### 3. Install in Course
 

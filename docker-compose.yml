@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: lti
+      POSTGRES_PASSWORD: lti
+      POSTGRES_DB: lti
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lti -d lti"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Wired to the `db` service. Tables are created automatically on startup.
+      DATABASE_URL: postgresql+asyncpg://lti:lti@db:5432/lti
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-change-me}
+      TOOL_URL: ${TOOL_URL:-http://localhost:8000}
+      APP_NAME: ${APP_NAME:-LTI Provider}
+      DEBUG_MODE: ${DEBUG_MODE:-true}
+      # Optional platform seed — set these (e.g. in a .env file next to this
+      # compose file) to auto-register a platform + deployment on startup.
+      LTI_ISSUER: ${LTI_ISSUER:-}
+      LTI_CLIENT_ID: ${LTI_CLIENT_ID:-}
+      LTI_DEPLOYMENT_ID: ${LTI_DEPLOYMENT_ID:-}
+      LTI_AUTH_LOGIN_URL: ${LTI_AUTH_LOGIN_URL:-}
+      LTI_AUTH_TOKEN_URL: ${LTI_AUTH_TOKEN_URL:-}
+      LTI_JWK_URL: ${LTI_JWK_URL:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/app/app # live code reload during development
+      - lti_keys:/app/keys # persist the auto-generated signing key
+    command:
+      ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+volumes:
+  pgdata:
+  lti_keys:

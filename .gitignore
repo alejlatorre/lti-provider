@@ -2,6 +2,10 @@
 .venv/
 .env
 
+# Auto-generated LTI signing keys (never commit private keys)
+keys/
+*.pem
+
 # Python
 __pycache__/
 
