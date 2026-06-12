@@ -30,7 +30,7 @@ dependencies = [
     "sqlmodel>=0.0.22",
     "python-multipart>=0.0.19",
     "python-dotenv>=1.0.1",
-    "python-jose[cryptography]>=3.3.0",
+    "pyjwt[crypto]>=2.10.0",
     "httpx[http2]>=0.28.1",
     "asyncpg>=0.30.0",
     "greenlet>=3.1.1",
@@ -39,11 +39,24 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8.0.0", "ruff>=0.15.0", "mypy>=1.20.0", "pre-commit>=4.5.0"]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.15.0",
+    "mypy>=1.20.0",
+    "pre-commit>=4.5.0",
+    "aiosqlite>=0.20.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
 
 [tool.mypy]
 strict = true
 warn_unused_ignores = false
+# SQLAlchemy/SQLModel query results (`.exec().first()`, `db.get`, `resp.json()`)
+# are typed as Any; don't fail on returning them through typed signatures.
+warn_return_any = false
 
 [tool.ruff]
 target-version = "py313"
